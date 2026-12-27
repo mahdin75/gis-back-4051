@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+
+{% block body %}
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="28" height="28">
+          <path d="M16 3c-5.2 0-9.4 4.1-9.4 9.2 0 6.8 9.4 16.8 9.4 16.8s9.4-10 9.4-16.8C25.4 7.1 21.2 3 16 3z" fill="currentColor"/>
+          <circle cx="16" cy="12.2" r="3.2" fill="#10241f"/>
+        </svg>
+      </span>
+      <div>
+        <strong>Atlas</strong>
+        <span>Tourism GIS Platform</span>
+      </div>
+    </div>
+
+    <div class="topbar-actions" id="nav-guest">
+      <button type="button" class="btn btn-ghost" data-open-modal="login-modal">Log in</button>
+      <button type="button" class="btn btn-primary" data-open-modal="register-modal">Create account</button>
+    </div>
+    <div class="topbar-actions hidden" id="nav-user">
+      <span class="user-chip" id="nav-username"></span>
+      <button type="button" class="btn btn-ghost" id="logout-btn">Log out</button>
+    </div>
+  </header>
+
+  <main class="map-stage">
+    <div id="map" class="map" role="application" aria-label="Tourism map"></div>
+    <div id="popup" class="ol-popup hidden">
+      <button type="button" class="popup-close" id="popup-close" aria-label="Close preview">&times;</button>
+      <div id="popup-content"></div>
+    </div>
+
+    <button type="button" class="filter-toggle" id="filter-toggle" aria-expanded="false">Filters</button>
+    <aside class="filter-panel collapsed" id="filter-panel" aria-label="Map filters">
+      <div class="panel-kicker">Explore</div>
+      <h2>Find a place</h2>
+      <p class="muted">Filter pins by category or search by name.</p>
+      <label class="search-field">
+        <span class="sr-only">Search places</span>
+        <input type="search" id="search-input" placeholder="Search titles…" autocomplete="off" />
+      </label>
+      <div class="category-list" id="category-filters">
+        {% for category in categories %}
+        <label class="category-chip" data-category="{{ category }}">
+          <input type="checkbox" value="{{ category }}" checked />
+          <span class="swatch" data-category="{{ category }}"></span>
+          {{ category }}
+        </label>
+        {% endfor %}
+      </div>
+      <div class="stats-row">
+        <div><strong id="visible-count">0</strong><span>places shown</span></div>
+        <div><strong id="total-count">0</strong><span>in collection</span></div>
+      </div>
+    </aside>
+
+    <div class="map-hint hidden" id="drop-hint">
+      Click the map to drop a pin for your new place.
+      <button type="button" class="btn btn-ghost btn-sm" id="cancel-drop">Cancel</button>
+    </div>
+
+    <button type="button" class="fab" id="add-location-btn">
+      <span aria-hidden="true">+</span> Add Location
+    </button>
+
+    <aside class="detail-drawer hidden" id="detail-drawer" aria-live="polite">
+      <button type="button" class="drawer-close" id="detail-close" aria-label="Close details">&times;</button>
+      <div id="detail-content"></div>
+    </aside>
+  </main>
+</div>
+
+<div class="modal hidden" id="login-modal" role="dialog" aria-modal="true" aria-labelledby="login-title">
+  <div class="modal-card">
+    <button type="button" class="modal-close" data-close-modal>&times;</button>
+    <h2 id="login-title">Welcome back</h2>
+    <p class="muted">Sign in to add places and leave reviews.</p>
+    <form id="login-form" class="stack">
+      <label>Username or email
+        <input type="text" name="username" required autocomplete="username" />
+      </label>
+      <label>Password
+        <input type="password" name="password" required autocomplete="current-password" />
+      </label>
+      <p class="form-error hidden" id="login-error"></p>
+      <button type="submit" class="btn btn-primary btn-block">Log in</button>
+    </form>
+    <p class="switch-auth">New here? <button type="button" class="linkish" data-open-modal="register-modal">Create an account</button></p>
+    <p class="demo-hint">Demo: <code>demo</code> / <code>demo1234</code></p>
+  </div>
+</div>
+
+<div class="modal hidden" id="register-modal" role="dialog" aria-modal="true" aria-labelledby="register-title">
+  <div class="modal-card">
+    <button type="button" class="modal-close" data-close-modal>&times;</button>
+    <h2 id="register-title">Join Atlas</h2>
+    <p class="muted">Create an account to pin places and share reviews.</p>
+    <form id="register-form" class="stack">
+      <label>Username
+        <input type="text" name="username" required minlength="3" maxlength="32" autocomplete="username" />
+      </label>
+      <label>Email
+        <input type="email" name="email" required autocomplete="email" />
+      </label>
+      <label>Password
+        <input type="password" name="password" required minlength="8" autocomplete="new-password" />
+      </label>
+      <p class="form-error hidden" id="register-error"></p>
+      <button type="submit" class="btn btn-primary btn-block">Create account</button>
+    </form>
+    <p class="switch-auth">Already registered? <button type="button" class="linkish" data-open-modal="login-modal">Log in</button></p>
+  </div>
+</div>
+
+<div class="modal hidden" id="spot-modal" role="dialog" aria-modal="true" aria-labelledby="spot-title">
+  <div class="modal-card modal-wide">
+    <button type="button" class="modal-close" data-close-modal>&times;</button>
+    <h2 id="spot-title">Add a tourist place</h2>
+    <p class="muted">Coordinates are captured from the map pin.</p>
+    <form id="spot-form" class="stack" enctype="multipart/form-data">
+      <label>Title
+        <input type="text" name="title" required minlength="3" maxlength="160" />
+      </label>
+      <label>Category
+        <select name="category" required>
+          {% for category in categories %}
+          <option value="{{ category }}">{{ category }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Description
+        <textarea name="description" rows="4" required minlength="10"></textarea>
+      </label>
+      <div class="coord-grid">
+        <label>Latitude
+          <input type="text" name="latitude" id="spot-lat" readonly />
+        </label>
+        <label>Longitude
+          <input type="text" name="longitude" id="spot-lng" readonly />
+        </label>
+      </div>
+      <label>Photo
+        <input type="file" name="image" accept="image/png,image/jpeg,image/gif,image/webp" />
+      </label>
+      <p class="form-error hidden" id="spot-error"></p>
+      <button type="submit" class="btn btn-primary btn-block">Save place</button>
+    </form>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast" role="status"></div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+<script src="{{ url_for('static', filename='js/map.js') }}"></script>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+{% endblock %}
